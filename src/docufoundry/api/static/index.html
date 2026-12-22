@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DocuFoundry — Document Review & Evidence UI</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --card: #1f2937;
+      --border: #334155;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #14b8a6;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --fail: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); font-size: 14px;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel);
+    }
+    header h1 { margin: 0; font-size: 16px; letter-spacing: .3px; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-block; }
+    .b-APPROVED { background: rgba(34,197,94,.2); color: #86efac; }
+    .b-REVIEW_REQUIRED { background: rgba(245,158,11,.2); color: #fcd34d; }
+    .b-FAILED { background: rgba(239,68,68,.2); color: #fca5a5; }
+    .b-other { background: rgba(148,163,184,.2); color: #cbd5e1; }
+    .layout { display: grid; grid-template-columns: 290px 1fr 390px; height: calc(100vh - 53px); }
+    aside, main, .inspector { overflow: auto; padding: 14px; border-right: 1px solid var(--border); }
+    .inspector { border-right: none; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; margin-bottom: 10px;
+    }
+    button, input, select {
+      background: #0b1220; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 10px; font-size: 13px;
+    }
+    button { cursor: pointer; background: var(--accent); color: #06221e; font-weight: 600; border: none; }
+    button.secondary { background: #334155; color: var(--text); }
+    button.danger { background: var(--fail); color: #fff; }
+    .doc-item {
+      padding: 8px; border: 1px solid var(--border); border-radius: 6px;
+      margin-bottom: 6px; cursor: pointer; background: #0f172a;
+    }
+    .doc-item.active { border-color: var(--accent); }
+    .viewer { position: relative; display: inline-block; max-width: 100%; background: #fff; border-radius: 6px; overflow: hidden; }
+    .viewer img { display: block; max-width: 100%; height: auto; }
+    .bbox {
+      position: absolute; border: 2px solid #ef4444; background: rgba(239,68,68,.18);
+      pointer-events: none; transition: all .15s ease;
+    }
+    .field-row {
+      display: grid; grid-template-columns: 120px 1fr; gap: 6px; align-items: center;
+      padding: 6px; border-bottom: 1px solid rgba(51,65,85,.6); cursor: pointer;
+    }
+    .field-row:hover { background: rgba(20,184,166,.08); }
+    .field-row label { color: var(--muted); font-size: 12px; }
+    .field-row input { width: 100%; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .stat .val { font-size: 18px; font-weight: 700; color: var(--accent); }
+    .stat .lbl { font-size: 11px; color: var(--muted); }
+    .muted { color: var(--muted); font-size: 12px; }
+    .pass { color: var(--ok); } .fail { color: var(--fail); } .warn { color: var(--warn); }
+    pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; background: #0b1220; padding: 8px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DocuFoundry — Multimodal Document Review & Evidence</h1>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg" />
+      <button onclick="uploadDoc()">Upload &amp; Process</button>
+      <button class="secondary" onclick="refreshAll()">Refresh</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong>Documents</strong>
+          <select id="statusFilter" onchange="loadDocs()">
+            <option value="">All</option>
+            <option value="REVIEW_REQUIRED">Review Required</option>
+            <option value="APPROVED">Approved</option>
+            <option value="FAILED">Failed</option>
+          </select>
+        </div>
+        <div id="docList"></div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="stats" id="analyticsBar"></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong id="viewerTitle">Select a document to inspect page evidence</strong>
+          <div id="pageControls"></div>
+        </div>
+        <div class="viewer" id="viewer" style="display:none;">
+          <img id="pageImg" alt="Document page" />
+          <div class="bbox" id="bboxHighlight" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="card">
+        <strong>Grounded Document Q&amp;A</strong>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input id="askInput" style="flex:1;" placeholder="e.g. What was the total amount?" />
+          <button onclick="askQuestion()">Ask</button>
+        </div>
+        <div id="askResult" class="muted" style="margin-top:8px;"></div>
+      </div>
+    </main>
+
+    <div class="inspector">
+      <div id="inspectorContent" class="muted">Click a document on the left to inspect extracted fields, evidence bounding boxes, validation checks, and processing trace.</div>
+    </div>
+  </div>
+
+  <script>
+    let currentDocId = null;
+    let currentPage = 1;
+    let currentPageCount = 1;
+    let currentResult = null;
+
+    function badgeClass(status) {
+      if (['APPROVED', 'REVIEW_REQUIRED', 'FAILED'].includes(status)) return 'b-' + status;
+      return 'b-other';
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadAnalytics(), loadDocs()]);
+      if (currentDocId) await selectDoc(currentDocId, currentPage);
+    }
+
+    async function loadAnalytics() {
+      const data = await (await fetch('/analytics/summary')).json();
+      document.getElementById('analyticsBar').innerHTML = `
+        <div class="stat"><div class="val">${data.total_documents}</div><div class="lbl">Documents</div></div>
+        <div class="stat"><div class="val">${(data.auto_approval_rate * 100).toFixed(1)}%</div><div class="lbl">Approved Rate</div></div>
+        <div class="stat"><div class="val">${data.open_review_tasks}</div><div class="lbl">Open Reviews</div></div>
+        <div class="stat"><div class="val">${(data.avg_confidence * 100).toFixed(1)}%</div><div class="lbl">Avg Risk Score</div></div>
+      `;
+    }
+
+    async function loadDocs() {
+      const status = document.getElementById('statusFilter').value;
+      const url = status ? `/documents?status=${encodeURIComponent(status)}` : '/documents';
+      const docs = await (await fetch(url)).json();
+      const el = document.getElementById('docList');
+      if (!docs.length) { el.innerHTML = '<div class="muted">No documents yet.</div>'; return; }
+      el.innerHTML = docs.map(d => `
+        <div class="doc-item ${d.document_id === currentDocId ? 'active' : ''}" onclick="selectDoc('${d.document_id}', 1)">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${d.filename}</strong>
+            <span class="badge ${badgeClass(d.status)}">${d.status}</span>
+          </div>
+          <div class="muted">${d.document_id} · ${d.page_count}p</div>
+        </div>
+      `).join('');
+    }
+
+    async function uploadDoc() {
+      const fileInput = document.getElementById('fileInput');
+      if (!fileInput.files.length) return;
+      const form = new FormData();
+      form.append('file', fileInput.files[0]);
+      const res = await (await fetch('/documents?sync=true', { method: 'POST', body: form })).json();
+      fileInput.value = '';
+      await refreshAll();
+      if (res.document_id) await selectDoc(res.document_id, 1);
+    }
+
+    function showPage(pageNum) {
+      currentPage = pageNum;
+      document.getElementById('pageImg').src = `/documents/${currentDocId}/pages/${pageNum}/image?t=${Date.now()}`;
+      document.getElementById('bboxHighlight').style.display = 'none';
+      document.getElementById('pageControls').innerHTML = currentPageCount > 1
+        ? Array.from({ length: currentPageCount }, (_, i) => i + 1)
+            .map(p => `<button class="secondary" style="margin-left:4px;opacity:${p === currentPage ? 1 : 0.6}" onclick="showPage(${p})">P${p}</button>`)
+            .join('')
+        : '';
+    }
+
+    function highlightEvidence(page, bbox) {
+      if (page !== currentPage) showPage(page);
+      const box = document.getElementById('bboxHighlight');
+      box.style.left = (bbox[0] * 100) + '%';
+      box.style.top = (bbox[1] * 100) + '%';
+      box.style.width = ((bbox[2] - bbox[0]) * 100) + '%';
+      box.style.height = ((bbox[3] - bbox[1]) * 100) + '%';
+      box.style.display = 'block';
+    }
+
+    async function selectDoc(docId, page = 1) {
+      currentDocId = docId;
+      await loadDocs();
+      const info = await (await fetch(`/documents/${docId}`)).json();
+      currentPageCount = info.document.page_count || 1;
+      document.getElementById('viewerTitle').textContent = `${info.document.filename} (${docId})`;
+      document.getElementById('viewer').style.display = 'inline-block';
+      showPage(page);
+
+      const resResp = await fetch(`/documents/${docId}/result`);
+      const traceResp = await (await fetch(`/documents/${docId}/trace`)).json();
+      if (!resResp.ok) {
+        currentResult = null;
+        document.getElementById('inspectorContent').innerHTML = '<div class="card">No extraction result available yet.</div>';
+        return;
+      }
+      currentResult = await resResp.json();
+      const evMap = {};
+      for (const ev of currentResult.evidence) { if (!evMap[ev.field]) evMap[ev.field] = ev; }
+
+      const fieldsHtml = Object.entries(currentResult.fields).map(([k, v]) => {
+        const ev = evMap[k];
+        const click = ev ? `onclick='highlightEvidence(${ev.page}, ${JSON.stringify(ev.bbox)})'` : '';
+        return `<div class="field-row" ${click} title="${ev ? 'Click to highlight region on page ' + ev.page : 'No evidence'}">
+          <label>${k}${ev ? ' 📍' : ''}</label>
+          <input data-field="${k}" value="${v ?? ''}" />
+        </div>`;
+      }).join('');
+
+      const valHtml = currentResult.validation.map(vr => {
+        const cls = vr.status === 'PASS' ? 'pass' : (vr.status === 'FAIL' ? 'fail' : 'warn');
+        return `<div style="margin-bottom:4px;"><span class="${cls}"><strong>[${vr.status}]</strong></span> ${vr.rule_name}: ${vr.message}</div>`;
+      }).join('');
+
+      const traceHtml = traceResp.spans.map(s => `${s.stage}: ${s.duration_ms}ms (${s.status})`).join('\n');
+
+      document.getElementById('inspectorContent').innerHTML = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${currentResult.document_type.toUpperCase()}</strong>
+            <span class="badge ${badgeClass(currentResult.status)}">${currentResult.status}</span>
+          </div>
+          <div class="muted" style="margin-top:4px;">
+            Route: ${currentResult.route_used} · Backend: ${currentResult.backend_name} · Risk Score: ${currentResult.confidence.toFixed(3)}
+          </div>
+        </div>
+        <div class="card">
+          <strong>Extracted Fields</strong> <span class="muted">(click row for evidence)</span>
+          <div style="margin-top:6px;">${fieldsHtml}</div>
+          <div style="display:flex;gap:6px;margin-top:10px;">
+            <button onclick="submitReview('correct')">Save &amp; Approve</button>
+            <button class="secondary" onclick="submitReview('approve')">Approve As-Is</button>
+            <button class="danger" onclick="submitReview('reject')">Reject</button>
+          </div>
+        </div>
+        <div class="card">
+          <strong>Validation Checks</strong>
+          <div class="muted" style="margin-top:6px;">${valHtml}</div>
+        </div>
+        <div class="card">
+          <strong>Processing Trace</strong>
+          <pre>${traceHtml || 'No spans recorded.'}</pre>
+        </div>
+      `;
+    }
+
+    async function submitReview(action) {
+      if (!currentDocId || !currentResult) return;
+      const corrections = {};
+      if (action === 'correct') {
+        document.querySelectorAll('#inspectorContent input[data-field]').forEach(inp => {
+          const k = inp.dataset.field;
+          const oldVal = currentResult.fields[k] ?? '';
+          if (inp.value !== String(oldVal)) corrections[k] = inp.value;
+        });
+      }
+      await fetch(`/documents/${currentDocId}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, reviewer: 'ui-reviewer', corrections }),
+      });
+      await refreshAll();
+    }
+
+    async function askQuestion() {
+      if (!currentDocId) return;
+      const q = document.getElementById('askInput').value.trim();
+      if (!q) return;
+      const data = await (await fetch(`/documents/${currentDocId}/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q }),
+      })).json();
+      if (data.grounded && data.citations.length) {
+        const c = data.citations[0];
+        highlightEvidence(c.page, c.bbox);
+        document.getElementById('askResult').innerHTML = `<span class="pass"><strong>${data.answer}</strong></span> — Page ${c.page} (${c.field})`;
+      } else {
+        document.getElementById('askResult').innerHTML = `<span class="warn">Ungrounded:</span> ${data.reason || 'No evidence found.'}`;
+      }
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

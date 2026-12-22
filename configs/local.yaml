@@ -1,0 +1,43 @@
+environment: local
+pipeline_version: "0.2.0"
+
+storage:
+  backend: local            # "local" or "s3" (MinIO / AWS S3)
+  local_dir: data/.object_store
+  s3:
+    endpoint_url: http://localhost:9000
+    bucket: docufoundry
+    region: us-east-1
+
+metadata:
+  db_path: data/docufoundry.db
+
+ingestion:
+  max_file_size_mb: 50
+  allowed_content_types:
+    - application/pdf
+    - image/png
+    - image/jpeg
+
+parsing:
+  default_parser: pymupdf
+  min_chars_for_digital_page: 40
+  render_dpi: 144
+
+routing:
+  enable_multimodal_fallback: true
+  classifier_confidence_threshold: 0.85
+  field_confidence_threshold: 0.80
+  overall_confidence_threshold: 0.85
+  arithmetic_tolerance: 0.02
+
+extraction:
+  default_backend: layout_rules   # "layout_rules", "simple_text", or "external_vlm"
+  vlm_endpoint_url: null
+  vlm_model: null
+  vlm_timeout_seconds: 30
+
+worker:
+  max_attempts: 3
+  base_backoff_seconds: 0.5
+  poll_interval_seconds: 0.5

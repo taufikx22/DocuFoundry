@@ -1,0 +1,46 @@
+{
+  "title": "DocuFoundry Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Documents Processed by Status",
+      "targets": [
+        {
+          "expr": "sum by (status) (docufoundry_documents_total)",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Avg End-to-End Latency (ms)",
+      "targets": [
+        {
+          "expr": "docufoundry_stage_latency_ms_sum{stage=\"end_to_end\"} / docufoundry_stage_latency_ms_count{stage=\"end_to_end\"}"
+        }
+      ],
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Provider Errors & Retries",
+      "targets": [
+        {
+          "expr": "sum by (category) (docufoundry_provider_errors_total)",
+          "legendFormat": "error:{{category}}"
+        },
+        {
+          "expr": "sum(docufoundry_retries_total)",
+          "legendFormat": "retries"
+        }
+      ],
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 }
+    }
+  ]
+}

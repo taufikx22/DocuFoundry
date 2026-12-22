@@ -1,0 +1,31 @@
+document_type: invoice
+pipeline_version: "0.2.0"
+required_fields:
+  - invoice_number
+  - invoice_date
+  - vendor_name
+  - currency
+  - subtotal
+  - tax
+  - total
+supported_currencies:
+  - USD
+  - INR
+  - EUR
+  - GBP
+  - CAD
+  - AUD
+validation_rules:
+  - tax_math
+  - line_item_math
+  - subtotal_consistency
+  - date_order
+  - currency_supported
+  - required_fields
+  - evidence_coverage
+review_triggers:
+  classifier_confidence_lt: 0.85
+  field_confidence_lt: 0.80
+  overall_confidence_lt: 0.85
+  any_validation_fail: true
+  any_likely_scanned_without_ocr: true

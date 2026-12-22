@@ -1,0 +1,41 @@
+environment: production
+pipeline_version: "0.2.0"
+
+storage:
+  backend: s3
+  local_dir: data/.object_store
+  s3:
+    endpoint_url: null
+    bucket: docufoundry-prod
+    region: us-east-1
+
+metadata:
+  db_path: data/docufoundry.db
+
+ingestion:
+  max_file_size_mb: 50
+  allowed_content_types:
+    - application/pdf
+    - image/png
+    - image/jpeg
+
+parsing:
+  default_parser: pymupdf
+  min_chars_for_digital_page: 40
+  render_dpi: 150
+
+routing:
+  enable_multimodal_fallback: true
+  classifier_confidence_threshold: 0.88
+  field_confidence_threshold: 0.85
+  overall_confidence_threshold: 0.90
+  arithmetic_tolerance: 0.01
+
+extraction:
+  default_backend: layout_rules
+  vlm_timeout_seconds: 45
+
+worker:
+  max_attempts: 4
+  base_backoff_seconds: 1.0
+  poll_interval_seconds: 1.0

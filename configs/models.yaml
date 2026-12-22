@@ -1,0 +1,16 @@
+backends:
+  simple_text:
+    kind: baseline_regex
+    description: "Plain text regex baseline ignoring layout/column geometry."
+    estimated_cost_per_page_usd: 0.0001
+  layout_rules:
+    kind: deterministic_layout
+    description: "Layout-aware parser & field extractor preserving normalized bounding boxes."
+    estimated_cost_per_page_usd: 0.0002
+  external_vlm:
+    kind: openai_compatible_vision
+    description: "Optional external vision-language model adapter via env-configured endpoint."
+    estimated_cost_per_page_usd: 0.0150
+    endpoint_env: DOCUFOUNDRY_VLM_ENDPOINT_URL
+    api_key_env: DOCUFOUNDRY_VLM_API_KEY
+    model_env: DOCUFOUNDRY_VLM_MODEL

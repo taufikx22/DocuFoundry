@@ -1,0 +1,24 @@
+document_type: purchase_order
+pipeline_version: "0.2.0"
+required_fields:
+  - po_number
+  - order_date
+  - vendor_name
+  - currency
+  - total
+supported_currencies:
+  - USD
+  - INR
+  - EUR
+  - GBP
+validation_rules:
+  - line_item_math
+  - date_order
+  - currency_supported
+  - required_fields
+  - evidence_coverage
+review_triggers:
+  classifier_confidence_lt: 0.85
+  field_confidence_lt: 0.80
+  overall_confidence_lt: 0.85
+  any_validation_fail: true
